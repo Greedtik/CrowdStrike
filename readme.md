@@ -37,7 +37,7 @@
 3. **เปิด Outbound HTTPS (TCP 443)** ไปยัง:
    - `github.com`, `api.github.com`, `objects.githubusercontent.com` (สำหรับดึงสคริปต์และแพ็กเกจ)
    - CrowdStrike Cloud (เช่น `ts01-gyr-maverick.cloudsink.net:443`)
-4. **อัปโหลดไฟล์แพ็กเกจขึ้น GitHub Releases**: นำไฟล์ `.rpm` / `.deb` (และไฟล์ `SHA256SUMS` ถ้ามี) ไปวางไว้ในเมนู **Releases** ของ Repo `Greedtik/CrowdStrike-Linux`
+4. **อัปโหลดไฟล์แพ็กเกจขึ้น GitHub Releases**: นำไฟล์ `.rpm` / `.deb` (และไฟล์ `SHA256SUMS` ถ้ามี) ไปวางไว้ในเมนู **Releases** ของ Repo `Greedtik/CrowdStrike`
 5. **ข้อมูลจากทีม Endpoint Security (INETMS)**:
    - **CID** (Customer ID with Checksum) — จำเป็นสำหรับการติดตั้ง
    - **Provisioning Token** — ใส่เพิ่มเติมหากนโยบายองค์กรกำหนด
@@ -54,13 +54,13 @@
 * **กรณี Private Repository (ใช้ Fine-grained GitHub PAT สิทธิ์ Read-only):**
   ```bash
   curl -fsSL -H "Authorization: Bearer <GITHUB_PAT>" \
-    https://raw.githubusercontent.com/Greedtik/CrowdStrike-Linux/main/install-falcon.sh \
+    https://raw.githubusercontent.com/Greedtik/CrowdStrike/main/install-falcon.sh \
     | sudo GITHUB_PAT="<GITHUB_PAT>" bash
   ```
 
 * **กรณี Public Repository:**
   ```bash
-  curl -fsSL https://raw.githubusercontent.com/Greedtik/CrowdStrike-Linux/main/install-falcon.sh \
+  curl -fsSL https://raw.githubusercontent.com/Greedtik/CrowdStrike/main/install-falcon.sh \
     | sudo bash
   ```
 
@@ -71,20 +71,20 @@
 * **ติดตั้ง (Install):**
   ```bash
   curl -fsSL -H "Authorization: Bearer <GITHUB_PAT>" \
-    https://raw.githubusercontent.com/Greedtik/CrowdStrike-Linux/main/install-falcon.sh \
+    https://raw.githubusercontent.com/Greedtik/CrowdStrike/main/install-falcon.sh \
     | sudo GITHUB_PAT="<GITHUB_PAT>" ACTION="install" CID="<YOUR_CID>" TOKEN="<YOUR_TOKEN>" bash
   ```
 
 * **ถอนการติดตั้ง (Uninstall):**
   ```bash
   curl -fsSL -H "Authorization: Bearer <GITHUB_PAT>" \
-    https://raw.githubusercontent.com/Greedtik/CrowdStrike-Linux/main/install-falcon.sh \
+    https://raw.githubusercontent.com/Greedtik/CrowdStrike/main/install-falcon.sh \
     | sudo GITHUB_PAT="<GITHUB_PAT>" ACTION="uninstall" MAINT_TOKEN="<MAINTENANCE_TOKEN>" bash
   ```
 
 * **โหมดทดสอบจำลอง (Dry Run — ไม่แก้ไขระบบจริง):**
   ```bash
-  curl -fsSL https://raw.githubusercontent.com/Greedtik/CrowdStrike-Linux/main/install-falcon.sh \
+  curl -fsSL https://raw.githubusercontent.com/Greedtik/CrowdStrike/main/install-falcon.sh \
     | DRY_RUN=1 bash
   ```
 
@@ -94,7 +94,7 @@
 
 | ตัวแปร | ค่าเริ่มต้น | คำอธิบาย |
 | :--- | :--- | :--- |
-| `REPO` | `Greedtik/CrowdStrike-Linux` | ชื่อ GitHub Repository (`owner/repo`) ที่เก็บ Release |
+| `REPO` | `Greedtik/CrowdStrike` | ชื่อ GitHub Repository (`owner/repo`) ที่เก็บ Release |
 | `RELEASE_TAG` | `latest` | เวอร์ชัน Release ที่ต้องการ (เช่น `v6.57.0`) หรือ `latest` |
 | `GITHUB_PAT` | *(ว่าง)* | GitHub Personal Access Token สำหรับดึงไฟล์จาก Private Repo |
 | `ACTION` | *(Interactive)* | ระบุ `install` หรือ `uninstall` (หรือใช้ flag `--install` / `--uninstall`) |
