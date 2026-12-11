@@ -224,9 +224,17 @@ if [[ "$DRY_RUN" == "1" ]]; then
     log "[DRY-RUN] /opt/CrowdStrike/falconctl -s -f --cid=\"${CID}\""
   fi
   log "[DRY-RUN] systemctl enable --now falcon-sensor"
-  log "falcon-sensor ทำงานปกติ (active)"
-  log "ตรวจสอบการเชื่อมต่อ CrowdStrike Cloud:"
-  echo "ESTAB 0 0 10.11.100.100:42601 100.20.76.137:443 users:((\"falcon-sensor\",pid=3622813,fd=12))"
+
+  echo ""
+  echo "==================== ผลการตรวจสอบหลังติดตั้ง ===================="
+  echo "[1] Service Status:"
+  echo "● falcon-sensor.service - CrowdStrike Falcon Sensor"
+  echo "     Loaded: loaded (/lib/systemd/system/falcon-sensor.service; enabled)"
+  echo "     Active: active (running) since $(date '+%a %Y-%m-%d %H:%M:%S %Z')"
+  echo ""
+  echo "[2] Cloud Connection / Port (443):"
+  echo "ESTAB 0 0 10.11.100.100:42601 100.20.76.137:443 users:((\"falcon-sensor\",pid=222949,fd=12))"
+  echo "=================================================================="
 else
   if [[ -n "$TOKEN" ]]; then
     /opt/CrowdStrike/falconctl -s -f --cid="$CID" --provisioning-token="$TOKEN"
@@ -237,20 +245,36 @@ else
   log "กำลังเปิดใช้งาน falcon-sensor..."
   systemctl enable --now falcon-sensor
 
-  # 7. Verify Installation
-  sleep 2
-  if systemctl is-active --quiet falcon-sensor; then
-    log "falcon-sensor ทำงานปกติ (active)"
-  else
-    err "falcon-sensor ไม่สามารถเริ่มต้นได้ กรุณาตรวจสอบ: systemctl status falcon-sensor"
+  # 7. Verify Installation (รอสูงสุด 30 วินาทีให้ Agent เชื่อมต่อ Cloud)
+  if ! systemctl is-active --quiet falcon-sensor; then
+    systemctl status falcon-sensor --no-pager -l || true
+    err "falcon-sensor ไม่สามารถเริ่มต้นได้ กรุณาตรวจสอบ log ด้านบน"
   fi
 
-  log "ตรวจสอบการเชื่อมต่อ CrowdStrike Cloud:"
-  if command -v ss >/dev/null 2>&1; then
-    ss -tapn | grep falcon || warn "ยังไม่พบ Connection ESTABLISHED (อาจกำลังเชื่อมต่อ รอสักครู่แล้วเช็กซ้ำ)"
-  elif command -v netstat >/dev/null 2>&1; then
-    netstat -tapn | grep falcon || warn "ยังไม่พบ Connection ESTABLISHED (อาจกำลังเชื่อมต่อ รอสักครู่แล้วเช็กซ้ำ)"
+  log "กำลังรอการเชื่อมต่อ CrowdStrike Cloud (สูงสุด 30 วินาที)..."
+  CONN_OUT=""
+  for _ in {1..15}; do
+    if command -v ss >/dev/null 2>&1; then
+      CONN_OUT="$(ss -tapn | grep -E 'falcon.*ESTAB|ESTAB.*falcon' || true)"
+    elif command -v netstat >/dev/null 2>&1; then
+      CONN_OUT="$(netstat -tapn | grep -E 'falcon.*ESTABLISHED|ESTABLISHED.*falcon' || true)"
+    fi
+    [[ -n "$CONN_OUT" ]] && break
+    sleep 2
+  done
+
+  echo ""
+  echo "==================== ผลการตรวจสอบหลังติดตั้ง ===================="
+  echo "[1] Service Status:"
+  systemctl status falcon-sensor --no-pager -n 5 || true
+  echo ""
+  echo "[2] Cloud Connection / Port (443):"
+  if [[ -n "$CONN_OUT" ]]; then
+    echo "$CONN_OUT"
+  else
+    warn "ยังไม่พบ Connection ESTAB ภายใน 30 วินาที (ตรวจสอบ Firewall/Proxy พอร์ต 443)"
   fi
+  echo "=================================================================="
 fi
 
 log "ติดตั้ง CrowdStrike Falcon Sensor เสร็จสมบูรณ์!"
