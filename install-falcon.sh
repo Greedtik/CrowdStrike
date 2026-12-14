@@ -57,12 +57,10 @@ if [[ "$DRY_RUN" != "1" ]]; then
 fi
 command -v curl >/dev/null 2>&1 || err "curl is required but not installed."
 
-# 2. Detect OS & Architecture
+# 2. Detect OS & Architecture (Universal Linux support)
 if [[ -f /etc/os-release ]]; then
   # shellcheck disable=SC1091
   . /etc/os-release
-else
-  err "Cannot detect OS (/etc/os-release not found)."
 fi
 
 ARCH="$(uname -m)"
@@ -72,7 +70,7 @@ case "$ARCH" in
   *)              err "Unsupported CPU architecture: ${ARCH}" ;;
 esac
 
-OS_ID="${ID:-}"
+OS_ID="${ID:-unknown}"
 OS_ID="${OS_ID,,}"
 OS_LIKE="${ID_LIKE:-}"
 OS_LIKE="${OS_LIKE,,}"
@@ -82,23 +80,35 @@ VERSION_MAJOR="${VERSION_MAJOR%%.*}"
 PKG_TYPE=""
 ASSET_PATTERN=""
 
-if [[ "$OS_ID" == "ubuntu" || "$OS_ID" == "debian" || "$OS_LIKE" == *"debian"* || "$OS_LIKE" == *"ubuntu"* ]]; then
+if [[ "$OS_ID" =~ ^(ubuntu|debian|linuxmint|kali|pop|raspbian)$ || "$OS_LIKE" == *"debian"* || "$OS_LIKE" == *"ubuntu"* ]]; then
   PKG_TYPE="deb"
   ASSET_PATTERN="${ARCH_REGEX}.*\.deb$"
-elif [[ "$OS_ID" =~ ^(rhel|centos|rocky|almalinux|ol|amzn|fedora)$ || "$OS_LIKE" == *"rhel"* || "$OS_LIKE" == *"fedora"* ]]; then
+elif [[ "$OS_ID" =~ ^(rhel|centos|rocky|almalinux|ol|amzn|fedora|scientific)$ || "$OS_LIKE" == *"rhel"* || "$OS_LIKE" == *"fedora"* || "$OS_LIKE" == *"centos"* ]]; then
   PKG_TYPE="rpm"
   if [[ "$OS_ID" == "amzn" ]]; then
-    ASSET_PATTERN="amzn.*${ARCH_REGEX}\.rpm$"
+    ASSET_PATTERN="amzn${VERSION_MAJOR}.*${ARCH_REGEX}\.rpm$"
   elif [[ -n "$VERSION_MAJOR" ]]; then
     ASSET_PATTERN="el${VERSION_MAJOR}.*${ARCH_REGEX}\.rpm$"
   else
     ASSET_PATTERN="${ARCH_REGEX}\.rpm$"
   fi
-elif [[ "$OS_ID" == "sles" || "$OS_ID" == *"suse"* ]]; then
+elif [[ "$OS_ID" == "sles" || "$OS_ID" == *"suse"* || "$OS_LIKE" == *"suse"* ]]; then
   PKG_TYPE="sles"
   ASSET_PATTERN="sles.*${ARCH_REGEX}\.rpm$"
 else
-  err "Unsupported operating system: ${ID:-unknown} (${VERSION_ID:-unknown})"
+  # Fallback detection via package manager
+  if command -v dpkg >/dev/null 2>&1; then
+    PKG_TYPE="deb"
+    ASSET_PATTERN="${ARCH_REGEX}.*\.deb$"
+  elif command -v zypper >/dev/null 2>&1; then
+    PKG_TYPE="sles"
+    ASSET_PATTERN="sles.*${ARCH_REGEX}\.rpm$"
+  elif command -v dnf >/dev/null 2>&1 || command -v yum >/dev/null 2>&1 || command -v rpm >/dev/null 2>&1; then
+    PKG_TYPE="rpm"
+    ASSET_PATTERN="${ARCH_REGEX}\.rpm$"
+  else
+    err "Unsupported operating system: ${ID:-unknown} (${VERSION_ID:-unknown}) - no dpkg/rpm/zypper found."
+  fi
 fi
 
 # 3. Interactive Action Selection (Install / Uninstall)
@@ -206,6 +216,7 @@ run_uninstall() {
 # INSTALL WORKFLOW
 # ==============================================================================
 run_install() {
+  log "CrowdStrike Falcon Manager v2.2 (Universal Linux)"
   log "Detected OS: ${PRETTY_NAME:-$OS_ID} (${ARCH}) -> Package type: .${PKG_TYPE}"
 
   # 1. Idempotency check (skip or confirm if already installed)
@@ -405,12 +416,18 @@ sys.exit(1)
         fi
         if command -v dnf >/dev/null 2>&1; then
           dnf "$rpm_action" -y "$TMP_PKG"
-        else
+        elif command -v yum >/dev/null 2>&1; then
           yum "$rpm_action" -y "$TMP_PKG"
+        else
+          rpm -Uvh --replacepkgs "$TMP_PKG"
         fi
         ;;
       sles)
-        zypper --non-interactive install "$TMP_PKG"
+        if rpm -q falcon-sensor >/dev/null 2>&1; then
+          zypper --non-interactive install --force "$TMP_PKG"
+        else
+          zypper --non-interactive install "$TMP_PKG"
+        fi
         ;;
     esac
   fi
@@ -420,16 +437,12 @@ sys.exit(1)
   log "Temporary installer removed (zero-footprint on disk)."
 
   # 8. Configure CID, Token, Proxy & Start Service
-  FALCON_ARGS=(-s -f --cid="$CID")
-  [[ -n "$TOKEN" ]] && FALCON_ARGS+=(--provisioning-token="$TOKEN")
-  if [[ -n "$PROXY_HOST" && -n "$PROXY_PORT" ]]; then
-    FALCON_ARGS+=(--aph="$PROXY_HOST" --app="$PROXY_PORT")
-  fi
-
   log "Configuring CrowdStrike Falcon Sensor..."
   if [[ "$DRY_RUN" == "1" ]]; then
-    log "[DRY-RUN] /opt/CrowdStrike/falconctl ${FALCON_ARGS[*]}"
-    log "[DRY-RUN] systemctl enable --now falcon-sensor"
+    log "[DRY-RUN] /opt/CrowdStrike/falconctl -s --cid="${CID}""
+    [[ -n "$TOKEN" ]] && log "[DRY-RUN] /opt/CrowdStrike/falconctl -s --provisioning-token="${TOKEN}""
+    [[ -n "$PROXY_HOST" && -n "$PROXY_PORT" ]] && log "[DRY-RUN] /opt/CrowdStrike/falconctl -s --aph="${PROXY_HOST}" --app="${PROXY_PORT}""
+    log "[DRY-RUN] systemctl enable falcon-sensor && systemctl start falcon-sensor"
 
     echo ""
     echo "==================== Installation Verification ===================="
@@ -442,16 +455,18 @@ sys.exit(1)
     echo "ESTAB 0 0 10.11.100.100:42601 100.20.76.137:443 users:((\"falcon-sensor\",pid=222949,fd=12))"
     echo "==================================================================="
   else
-    /opt/CrowdStrike/falconctl "${FALCON_ARGS[@]}" || /opt/CrowdStrike/falconctl -s --cid="$CID"
-    if ! /opt/CrowdStrike/falconctl -g --cid >/dev/null 2>&1; then
-      log "Retrying CID configuration without -f flag..."
-      /opt/CrowdStrike/falconctl -s --cid="$CID"
-      [[ -n "$TOKEN" ]] && /opt/CrowdStrike/falconctl -s --provisioning-token="$TOKEN"
+    /opt/CrowdStrike/falconctl -s --cid="$CID"
+    if [[ -n "$TOKEN" ]]; then
+      /opt/CrowdStrike/falconctl -s --provisioning-token="$TOKEN"
+    fi
+    if [[ -n "$PROXY_HOST" && -n "$PROXY_PORT" ]]; then
+      /opt/CrowdStrike/falconctl -s --aph="$PROXY_HOST" --app="$PROXY_PORT"
     fi
     /opt/CrowdStrike/falconctl -g --cid || err "Failed to verify CID in falconctl."
 
     log "Enabling and starting falcon-sensor service..."
-    systemctl enable --now falcon-sensor
+    systemctl enable falcon-sensor
+    systemctl start falcon-sensor
 
     if ! systemctl is-active --quiet falcon-sensor; then
       systemctl status falcon-sensor --no-pager -l || true
