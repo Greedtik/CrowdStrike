@@ -292,8 +292,15 @@ run_install() {
     local pattern="$2"
     local fallback_ext="$3"
 
+    local py_bin=""
     if command -v python3 >/dev/null 2>&1; then
-      python3 -c '
+      py_bin="python3"
+    elif command -v python >/dev/null 2>&1; then
+      py_bin="python"
+    fi
+
+    if [[ -n "$py_bin" ]]; then
+      "$py_bin" -c '
 import sys, json, re
 pattern = sys.argv[1]
 fallback = sys.argv[2]
@@ -301,30 +308,31 @@ data = json.load(sys.stdin)
 assets = data.get("assets", [])
 for a in assets:
     if re.search(pattern, a.get("name", ""), re.IGNORECASE):
-        print(a["id"], a["name"], a["browser_download_url"], sep="|")
+        print("%s|%s|%s" % (a["id"], a["name"], a["browser_download_url"]))
         sys.exit(0)
 for a in assets:
     if a.get("name", "").lower().endswith("." + fallback):
-        print(a["id"], a["name"], a["browser_download_url"], sep="|")
+        print("%s|%s|%s" % (a["id"], a["name"], a["browser_download_url"]))
         sys.exit(0)
 sys.exit(1)
 ' "$pattern" "$fallback_ext" <<< "$json"
     else
-      local match
-      match="$(echo "$json" | awk -v pat="$pattern" '
-        /"id":/ { gsub(/[^0-9]/, "", $2); id=$2 }
-        /"name":/ { gsub(/[",]/, "", $2); name=$2 }
+      local formatted match
+      formatted="$(printf '%s' "$json" | tr ',' '\n')"
+      match="$(echo "$formatted" | awk -v pat="$pattern" '
+        /"id":/ { gsub(/[^0-9]/, "", $0); id=$0 }
+        /"name":/ { sub(/.*"name":[[:space:]]*"/, "", $0); sub(/".*/, "", $0); name=$0 }
         /"browser_download_url":/ {
-          gsub(/[",]/, "", $2); url=$2;
+          sub(/.*"browser_download_url":[[:space:]]*"/, "", $0); sub(/".*/, "", $0); url=$0;
           if (tolower(name) ~ tolower(pat)) { print id "|" name "|" url; exit }
         }
       ')"
       if [[ -z "$match" ]]; then
-        match="$(echo "$json" | awk -v ext="\\.${fallback_ext}$" '
-          /"id":/ { gsub(/[^0-9]/, "", $2); id=$2 }
-          /"name":/ { gsub(/[",]/, "", $2); name=$2 }
+        match="$(echo "$formatted" | awk -v ext="\\.${fallback_ext}$" '
+          /"id":/ { gsub(/[^0-9]/, "", $0); id=$0 }
+          /"name":/ { sub(/.*"name":[[:space:]]*"/, "", $0); sub(/".*/, "", $0); name=$0 }
           /"browser_download_url":/ {
-            gsub(/[",]/, "", $2); url=$2;
+            sub(/.*"browser_download_url":[[:space:]]*"/, "", $0); sub(/".*/, "", $0); url=$0;
             if (tolower(name) ~ tolower(ext)) { print id "|" name "|" url; exit }
           }
         ')"
