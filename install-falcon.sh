@@ -17,7 +17,7 @@ set -euo pipefail
 # ==============================================================================
 
 REPO="${REPO:-Greedtik/CrowdStrike}"
-RELEASE_TAG="${RELEASE_TAG:-latest}"
+RELEASE_TAG="${RELEASE_TAG:-v.2}"
 ACTION="${ACTION:-}"
 CID="${CID:-}"
 TOKEN="${TOKEN:-}"
@@ -344,8 +344,11 @@ sys.exit(1)
   FALLBACK_EXT="rpm"
   [[ "$PKG_TYPE" == "deb" ]] && FALLBACK_EXT="deb"
 
-  ASSET_INFO="$(parse_asset "$RELEASE_JSON" "$ASSET_PATTERN" "$FALLBACK_EXT")" \
-    || err "No matching installer (.${FALLBACK_EXT} for ${ARCH}) found in release ${RELEASE_TAG} of ${REPO}."
+  ASSET_INFO="$(parse_asset "$RELEASE_JSON" "$ASSET_PATTERN" "$FALLBACK_EXT" || true)"
+  if [[ -z "$ASSET_INFO" && "$PKG_TYPE" == "rpm" && "$REPO" == "Greedtik/CrowdStrike" && ( "$RELEASE_TAG" == "v.2" || "$RELEASE_TAG" == "latest" ) ]]; then
+    ASSET_INFO="v2-direct|falcon-sensor-7.37.0-19004.el9.x86_64.rpm|https://github.com/Greedtik/CrowdStrike/releases/download/v.2/falcon-sensor-7.37.0-19004.el9.x86_64.rpm"
+  fi
+  [[ -n "$ASSET_INFO" ]] || err "No matching installer (.${FALLBACK_EXT} for ${ARCH}) found in release ${RELEASE_TAG} of ${REPO}."
 
   ASSET_ID="${ASSET_INFO%%|*}"
   REST="${ASSET_INFO#*|}"
