@@ -3,20 +3,20 @@ set -euo pipefail
 
 # ==============================================================================
 # CrowdStrike Falcon Sensor Manager (Install / Uninstall via GitHub Releases)
-# Repo: Greedtik/CrowdStrike-Linux
+# Repo: Greedtik/CrowdStrike
 # Usage:
 #   1) Interactive Menu (Install / Uninstall + Prompts):
 #      Public Repo:
-#        curl -fsSL https://raw.githubusercontent.com/Greedtik/CrowdStrike-Linux/main/install-falcon.sh | sudo bash
+#        curl -fsSL https://raw.githubusercontent.com/Greedtik/CrowdStrike/main/install-falcon.sh | sudo bash
 #      Private Repo:
-#        curl -fsSL -H "Authorization: Bearer YOUR_PAT" https://raw.githubusercontent.com/Greedtik/CrowdStrike-Linux/main/install-falcon.sh | sudo GITHUB_PAT="YOUR_PAT" bash
+#        curl -fsSL -H "Authorization: Bearer YOUR_PAT" https://raw.githubusercontent.com/Greedtik/CrowdStrike/main/install-falcon.sh | sudo GITHUB_PAT="YOUR_PAT" bash
 #
 #   2) Non-interactive:
 #        curl -fsSL ... | sudo ACTION="install" CID="YOUR_CID" TOKEN="YOUR_TOKEN" bash
 #        curl -fsSL ... | sudo ACTION="uninstall" MAINT_TOKEN="YOUR_MAINT_TOKEN" bash
 # ==============================================================================
 
-REPO="${REPO:-Greedtik/CrowdStrike-Linux}"
+REPO="${REPO:-Greedtik/CrowdStrike}"
 RELEASE_TAG="${RELEASE_TAG:-latest}"
 ACTION="${ACTION:-}"
 CID="${CID:-}"
