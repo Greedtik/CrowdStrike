@@ -399,10 +399,14 @@ sys.exit(1)
         dpkg -i "$TMP_PKG" || { apt-get update -qq && apt-get install -f -y; }
         ;;
       rpm)
+        local rpm_action="install"
+        if rpm -q falcon-sensor >/dev/null 2>&1; then
+          rpm_action="reinstall"
+        fi
         if command -v dnf >/dev/null 2>&1; then
-          dnf install -y "$TMP_PKG"
+          dnf "$rpm_action" -y "$TMP_PKG"
         else
-          yum install -y "$TMP_PKG"
+          yum "$rpm_action" -y "$TMP_PKG"
         fi
         ;;
       sles)
@@ -438,7 +442,13 @@ sys.exit(1)
     echo "ESTAB 0 0 10.11.100.100:42601 100.20.76.137:443 users:((\"falcon-sensor\",pid=222949,fd=12))"
     echo "==================================================================="
   else
-    /opt/CrowdStrike/falconctl "${FALCON_ARGS[@]}"
+    /opt/CrowdStrike/falconctl "${FALCON_ARGS[@]}" || /opt/CrowdStrike/falconctl -s --cid="$CID"
+    if ! /opt/CrowdStrike/falconctl -g --cid >/dev/null 2>&1; then
+      log "Retrying CID configuration without -f flag..."
+      /opt/CrowdStrike/falconctl -s --cid="$CID"
+      [[ -n "$TOKEN" ]] && /opt/CrowdStrike/falconctl -s --provisioning-token="$TOKEN"
+    fi
+    /opt/CrowdStrike/falconctl -g --cid || err "Failed to verify CID in falconctl."
 
     log "Enabling and starting falcon-sensor service..."
     systemctl enable --now falcon-sensor
