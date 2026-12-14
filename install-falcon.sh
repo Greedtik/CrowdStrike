@@ -283,7 +283,7 @@ run_install() {
   fi
 
   log "Fetching release metadata (${RELEASE_TAG}) from ${REPO}..."
-  RELEASE_JSON="$(curl -fsSL "${AUTH_HEADER[@]}" -H "Accept: application/vnd.github+json" "$API_URL")" \
+  RELEASE_JSON="$(curl -fsSL "${AUTH_HEADER[@]+"${AUTH_HEADER[@]}"}" -H "Accept: application/vnd.github+json" "$API_URL")" \
     || err "Failed to fetch release metadata from GitHub API (check REPO, RELEASE_TAG, or GITHUB_PAT)."
 
   # 5. Match Asset ID & Name (plus optional SHA256SUMS)
